@@ -1,8 +1,25 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+let genAI: GoogleGenAI | null = null;
+
+function getAI() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn("GEMINI_API_KEY is missing. Using MOCK mode for preview.");
+    return null;
+  }
+  if (!genAI) {
+    genAI = new GoogleGenAI({ apiKey });
+  }
+  return genAI;
+}
 
 export async function performOCR(base64Image: string) {
+  const ai = getAI();
+  if (!ai) {
+    // Return mock OCR text if no API key
+    return "这是一段模拟识别的题目文本：已知函数 $f(x) = x^2 + 2x + 1$，求 $f(1)$ 的值。\n选项：A. 1  B. 2  C. 4  D. 0";
+  }
   const model = "gemini-3-flash-preview";
   
   const prompt = `
@@ -31,6 +48,33 @@ export async function performOCR(base64Image: string) {
 }
 
 export async function generateMistakeAnalysis(mistakeText: string) {
+  const ai = getAI();
+  if (!ai) {
+    // Return mock analysis if no API key
+    return {
+      knowledgePoint: "二元一次方程组",
+      subject: "数学",
+      originalAnswer: "4",
+      originalAnalysis: "这是一个代数式的代入求值。代入 x=1 即可得到结果。",
+      variants: [
+        {
+          question: "已知函数 $g(x) = 2x^2 - x + 3$，求 $g(2)$ 的值。",
+          answer: "9",
+          analysis: "将 x=2 代入解析式：$2(2)^2 - 2 + 3 = 8 - 2 + 3 = 9$。"
+        },
+        {
+          question: "如果 $y = 3x + 5$ 且 $x = -1$，则 $y$ 的值是多少？",
+          answer: "2",
+          analysis: "直接代入 $x=-1$ 到方程中，$y = 3(-1) + 5 = -3 + 5 = 2$。"
+        },
+        {
+          question: "计算 $x^2 - 4$ 当 $x=3$ 时。 ",
+          answer: "5",
+          analysis: "代入 $x=3$ 得 $3^2 - 4 = 9 - 4 = 5$。"
+        }
+      ]
+    };
+  }
   const model = "gemini-3-flash-preview";
 
   const prompt = `
