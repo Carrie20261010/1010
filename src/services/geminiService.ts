@@ -4,8 +4,8 @@ let genAI: GoogleGenAI | null = null;
 
 function getAI() {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.warn("GEMINI_API_KEY is missing. Using MOCK mode for preview.");
+  if (!apiKey || apiKey.trim() === '' || apiKey === 'undefined') {
+    console.warn("GEMINI_API_KEY is missing or invalid. Using MOCK mode for preview.");
     return null;
   }
   if (!genAI) {

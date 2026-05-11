@@ -38,7 +38,25 @@ export default function NotebookView() {
   const GRADES = ['全部', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '七年级', '八年级', '九年级'];
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) {
+      // Load from local storage for guests
+      const localData = localStorage.getItem('mistakes_guest');
+      if (localData) {
+        try {
+          const parsed = JSON.parse(localData);
+          // Convert date strings back to mock timestamp-like objects for UI compatibility
+          const formatted = parsed.map((item: any) => ({
+            ...item,
+            createdAt: { toDate: () => new Date(item.createdAt || Date.now()), toLocaleString: () => new Date(item.createdAt || Date.now()).toLocaleString() }
+          }));
+          setRecords(formatted);
+        } catch (e) {
+          console.error("Failed to parse local mistakes", e);
+        }
+      }
+      setLoading(false);
+      return;
+    }
 
     const q = query(
       collection(db, 'mistakes'),
@@ -81,6 +99,18 @@ export default function NotebookView() {
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm('确定要删除这条记录吗？')) return;
+
+    if (!auth.currentUser) {
+      const localData = localStorage.getItem('mistakes_guest');
+      if (localData) {
+        const parsed = JSON.parse(localData);
+        const filtered = parsed.filter((item: any) => item.id !== id);
+        localStorage.setItem('mistakes_guest', JSON.stringify(filtered));
+        setRecords(records.filter(r => r.id !== id));
+      }
+      return;
+    }
+
     try {
       await deleteDoc(doc(db, 'mistakes', id));
     } catch (error) {

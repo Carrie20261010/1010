@@ -71,9 +71,35 @@ export default function RecognitionView({ onSaveSuccess }: { onSaveSuccess: () =
   };
 
   const handleSave = async () => {
-    if (!analysis || !auth.currentUser) return;
+    if (!analysis) return;
     setIsSaving(true);
     try {
+      if (!auth.currentUser) {
+        // Save to local storage for guests
+        const newRecord = {
+          id: 'local_' + Date.now(),
+          userId: 'guest',
+          subject: analysis.subject,
+          grade: selectedGrade,
+          originalText: ocrText,
+          originalAnswer: analysis.originalAnswer,
+          originalAnalysis: analysis.originalAnalysis,
+          knowledgePoint: analysis.knowledgePoint,
+          variants: analysis.variants,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        const localData = localStorage.getItem('mistakes_guest');
+        const existing = localData ? JSON.parse(localData) : [];
+        localStorage.setItem('mistakes_guest', JSON.stringify([newRecord, ...existing]));
+        
+        // Trigger a custom event to notify other components (like NotebookView) that data changed
+        window.dispatchEvent(new Event('storage'));
+        
+        onSaveSuccess();
+        return;
+      }
+
       await addDoc(collection(db, 'mistakes'), {
         userId: auth.currentUser.uid,
         subject: analysis.subject,

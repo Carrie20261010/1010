@@ -8,27 +8,39 @@ import NotebookView from './components/NotebookView';
 
 export default function App() {
   const [user, setUser] = useState<any>(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState<'recognition' | 'notebook'>('recognition');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (u) => {
       setUser(u);
+      if (u) setIsDemoMode(false);
       setLoading(false);
     });
     return unsubscribe;
   }, []);
 
   const handleSignIn = async () => {
+    setError(null);
     try {
       await signIn();
     } catch (err) {
       console.error(err);
+      setError('登录受阻（可能是浏览器拦截了弹出窗口），建议尝试“游客体验”');
     }
+  };
+
+  const handleGuestEntry = () => {
+    setIsDemoMode(true);
+    setError(null);
   };
 
   const handleSignOut = () => {
     signOut(auth);
+    setIsDemoMode(false);
+    setError(null);
   };
 
   if (loading) {
@@ -39,7 +51,7 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user && !isDemoMode) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <motion.div 
@@ -54,13 +66,29 @@ export default function App() {
           <p className="text-slate-500 text-lg">
             全科通用的错题学习工具。拍照识别错题，智能生成变式题目，助你深度掌握知识点。
           </p>
-          <button
-            onClick={handleSignIn}
-            className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-semibold flex items-center justify-center gap-3 transition-colors shadow-lg shadow-indigo-200"
-          >
-            <LogIn className="w-5 h-5" />
-            开启学习之旅
-          </button>
+          
+          {error && (
+            <div className="p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <button
+              onClick={handleSignIn}
+              className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-semibold flex items-center justify-center gap-3 transition-colors shadow-lg shadow-indigo-200"
+            >
+              <LogIn className="w-5 h-5" />
+              开启学习之旅 (Google 登录)
+            </button>
+            <button
+              onClick={handleGuestEntry}
+              className="w-full py-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-semibold flex items-center justify-center gap-3 transition-colors"
+            >
+              <RotateCcw className="w-5 h-5" />
+              游客体验 (无需配置)
+            </button>
+          </div>
         </motion.div>
       </div>
     );
@@ -77,7 +105,10 @@ export default function App() {
           <h1 className="text-xl font-bold text-slate-800">错题打印机</h1>
         </div>
         <div className="flex items-center gap-4">
-          <span className="text-sm font-medium text-slate-500 hidden sm:inline">{user.displayName}</span>
+          <div className="flex flex-col items-end">
+            <span className="text-sm font-medium text-slate-800">{user?.displayName || '游客'}</span>
+            {isDemoMode && <span className="text-[10px] text-amber-600 font-bold">本地存储模式</span>}
+          </div>
           <button 
             onClick={handleSignOut}
             className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500"
