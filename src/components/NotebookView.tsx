@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Printer, Trash2, ChevronRight, Loader2, CheckSquare, Square, FileText, Search, X, BookOpen, AlertCircle, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, query, where, orderBy, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
-import { auth, db, handleFirestoreError } from '../lib/firebase';
-import { MistakeRecord, OperationType } from '../types';
+import { MistakeRecord } from '../types';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -37,45 +35,36 @@ export default function NotebookView() {
   const SUBJECTS = ['全部', '语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治', '综合'];
   const GRADES = ['全部', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '七年级', '八年级', '九年级'];
 
-  useEffect(() => {
-    if (!auth.currentUser) {
-      // Load from local storage for guests
-      const localData = localStorage.getItem('mistakes_guest');
-      if (localData) {
-        try {
-          const parsed = JSON.parse(localData);
-          // Convert date strings back to mock timestamp-like objects for UI compatibility
-          const formatted = parsed.map((item: any) => ({
-            ...item,
-            createdAt: { toDate: () => new Date(item.createdAt || Date.now()), toLocaleString: () => new Date(item.createdAt || Date.now()).toLocaleString() }
-          }));
-          setRecords(formatted);
-        } catch (e) {
-          console.error("Failed to parse local mistakes", e);
-        }
+  const loadRecords = () => {
+    setLoading(true);
+    const localData = localStorage.getItem('mistakes_db');
+    if (localData) {
+      try {
+        const parsed = JSON.parse(localData);
+        const formatted = parsed.map((item: any) => ({
+          ...item,
+          createdAt: { 
+            toDate: () => new Date(item.createdAt), 
+            toLocaleDateString: () => new Date(item.createdAt).toLocaleDateString(),
+            toLocaleString: () => new Date(item.createdAt).toLocaleString()
+          }
+        }));
+        setRecords(formatted);
+      } catch (e) {
+        console.error("Failed to parse local mistakes", e);
       }
-      setLoading(false);
-      return;
+    } else {
+      setRecords([]);
     }
+    setLoading(false);
+  };
 
-    const q = query(
-      collection(db, 'mistakes'),
-      where('userId', '==', auth.currentUser.uid),
-      orderBy('createdAt', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(q, 
-      (snapshot) => {
-        const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as MistakeRecord));
-        setRecords(docs);
-        setLoading(false);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'mistakes');
-      }
-    );
-
-    return unsubscribe;
+  useEffect(() => {
+    loadRecords();
+    
+    // Listen for storage events (changes from RecognitionView)
+    window.addEventListener('storage', loadRecords);
+    return () => window.removeEventListener('storage', loadRecords);
   }, []);
 
   const toggleSelection = (id: string) => {
@@ -100,21 +89,16 @@ export default function NotebookView() {
     e.stopPropagation();
     if (!confirm('确定要删除这条记录吗？')) return;
 
-    if (!auth.currentUser) {
-      const localData = localStorage.getItem('mistakes_guest');
-      if (localData) {
-        const parsed = JSON.parse(localData);
-        const filtered = parsed.filter((item: any) => item.id !== id);
-        localStorage.setItem('mistakes_guest', JSON.stringify(filtered));
-        setRecords(records.filter(r => r.id !== id));
-      }
-      return;
-    }
-
-    try {
-      await deleteDoc(doc(db, 'mistakes', id));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `mistakes/${id}`);
+    const localData = localStorage.getItem('mistakes_db');
+    if (localData) {
+      const parsed = JSON.parse(localData);
+      const filtered = parsed.filter((item: any) => item.id !== id);
+      localStorage.setItem('mistakes_db', JSON.stringify(filtered));
+      setRecords(records.filter(r => r.id !== id));
+      
+      const newSelected = new Set(selectedIds);
+      newSelected.delete(id);
+      setSelectedIds(newSelected);
     }
   };
 

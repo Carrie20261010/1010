@@ -1,98 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Camera, BookOpen, Trash2, Printer, ChevronRight, CheckCircle2, RotateCcw, Plus, Save, FileText, Loader2, LogIn, LogOut } from 'lucide-react';
+import React, { useState } from 'react';
+import { Camera, BookOpen } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { auth, signIn } from './lib/firebase';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
 import RecognitionView from './components/RecognitionView';
 import NotebookView from './components/NotebookView';
 
 export default function App() {
-  const [user, setUser] = useState<any>(null);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState<'recognition' | 'notebook'>('recognition');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      if (u) setIsDemoMode(false);
-      setLoading(false);
-    });
-    return unsubscribe;
-  }, []);
-
-  const handleSignIn = async () => {
-    setError(null);
-    try {
-      await signIn();
-    } catch (err) {
-      console.error(err);
-      setError('登录受阻（可能是浏览器拦截了弹出窗口），建议尝试“游客体验”');
-    }
-  };
-
-  const handleGuestEntry = () => {
-    setIsDemoMode(true);
-    setError(null);
-  };
-
-  const handleSignOut = () => {
-    signOut(auth);
-    setIsDemoMode(false);
-    setError(null);
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-50">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
-      </div>
-    );
-  }
-
-  if (!user && !isDemoMode) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full text-center space-y-6"
-        >
-          <div className="w-20 h-20 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto">
-            <BookOpen className="w-10 h-10 text-indigo-600" />
-          </div>
-          <h1 className="text-3xl font-bold text-slate-800">错题举一反三打印机</h1>
-          <p className="text-slate-500 text-lg">
-            全科通用的错题学习工具。拍照识别错题，智能生成变式题目，助你深度掌握知识点。
-          </p>
-          
-          {error && (
-            <div className="p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100">
-              {error}
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <button
-              onClick={handleSignIn}
-              className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-semibold flex items-center justify-center gap-3 transition-colors shadow-lg shadow-indigo-200"
-            >
-              <LogIn className="w-5 h-5" />
-              开启学习之旅 (Google 登录)
-            </button>
-            <button
-              onClick={handleGuestEntry}
-              className="w-full py-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-semibold flex items-center justify-center gap-3 transition-colors"
-            >
-              <RotateCcw className="w-5 h-5" />
-              游客体验 (无需配置)
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] text-slate-900 pb-24">
@@ -102,20 +15,15 @@ export default function App() {
           <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
             <BookOpen className="w-5 h-5 text-white" />
           </div>
-          <h1 className="text-xl font-bold text-slate-800">错题打印机</h1>
+          <h1 className="text-xl font-bold text-slate-800">错题举一反三打印机</h1>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="flex flex-col items-end">
-            <span className="text-sm font-medium text-slate-800">{user?.displayName || '游客'}</span>
-            {isDemoMode && <span className="text-[10px] text-amber-600 font-bold">本地存储模式</span>}
+        <div className="flex items-center gap-2">
+          <div className="px-3 py-1 bg-amber-50 border border-amber-100 rounded-full">
+            <span className="text-[11px] font-bold text-amber-600 flex items-center gap-1">
+              <div className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              本地模式 (无需配置)
+            </span>
           </div>
-          <button 
-            onClick={handleSignOut}
-            className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500"
-            title="退出登录"
-          >
-            <LogOut className="w-5 h-5" />
-          </button>
         </div>
       </header>
 
@@ -152,7 +60,7 @@ export default function App() {
           onClick={() => setActiveTab('recognition')}
           className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
             activeTab === 'recognition' 
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200Scale-105' 
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' 
               : 'text-slate-500 hover:bg-slate-50'
           }`}
         >
@@ -163,12 +71,12 @@ export default function App() {
           onClick={() => setActiveTab('notebook')}
           className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
             activeTab === 'notebook' 
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 scale-105' 
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' 
               : 'text-slate-500 hover:bg-slate-50'
           }`}
         >
           <BookOpen className="w-5 h-5" />
-          <span>错题本</span>
+          <span>我的错题</span>
         </button>
       </nav>
     </div>

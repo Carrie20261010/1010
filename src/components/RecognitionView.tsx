@@ -6,9 +6,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { performOCR, generateMistakeAnalysis } from '../services/geminiService';
-import { auth, db, handleFirestoreError } from '../lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { OperationType, VariantProblem } from '../types';
+import { VariantProblem } from '../types';
 
 export default function RecognitionView({ onSaveSuccess }: { onSaveSuccess: () => void }) {
   const [image, setImage] = useState<string | null>(null);
@@ -50,7 +48,7 @@ export default function RecognitionView({ onSaveSuccess }: { onSaveSuccess: () =
       setStep('ocr');
     } catch (err) {
       console.error(err);
-      alert('识别失败，请重试');
+      alert('识别失败，请检查网络或配置');
     } finally {
       setIsProcessing(false);
     }
@@ -64,7 +62,7 @@ export default function RecognitionView({ onSaveSuccess }: { onSaveSuccess: () =
       setStep('analysis');
     } catch (err) {
       console.error(err);
-      alert('生成失败，请重试');
+      alert('生成解析失败，请检查网络或重试');
     } finally {
       setIsProcessing(false);
     }
@@ -74,34 +72,10 @@ export default function RecognitionView({ onSaveSuccess }: { onSaveSuccess: () =
     if (!analysis) return;
     setIsSaving(true);
     try {
-      if (!auth.currentUser) {
-        // Save to local storage for guests
-        const newRecord = {
-          id: 'local_' + Date.now(),
-          userId: 'guest',
-          subject: analysis.subject,
-          grade: selectedGrade,
-          originalText: ocrText,
-          originalAnswer: analysis.originalAnswer,
-          originalAnalysis: analysis.originalAnalysis,
-          knowledgePoint: analysis.knowledgePoint,
-          variants: analysis.variants,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        const localData = localStorage.getItem('mistakes_guest');
-        const existing = localData ? JSON.parse(localData) : [];
-        localStorage.setItem('mistakes_guest', JSON.stringify([newRecord, ...existing]));
-        
-        // Trigger a custom event to notify other components (like NotebookView) that data changed
-        window.dispatchEvent(new Event('storage'));
-        
-        onSaveSuccess();
-        return;
-      }
-
-      await addDoc(collection(db, 'mistakes'), {
-        userId: auth.currentUser.uid,
+      // Save to local storage
+      const newRecord = {
+        id: 'rec_' + Date.now(),
+        userId: 'local_user',
         subject: analysis.subject,
         grade: selectedGrade,
         originalText: ocrText,
@@ -109,12 +83,21 @@ export default function RecognitionView({ onSaveSuccess }: { onSaveSuccess: () =
         originalAnalysis: analysis.originalAnalysis,
         knowledgePoint: analysis.knowledgePoint,
         variants: analysis.variants,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      
+      const localData = localStorage.getItem('mistakes_db');
+      const existing = localData ? JSON.parse(localData) : [];
+      localStorage.setItem('mistakes_db', JSON.stringify([newRecord, ...existing]));
+      
+      // Notify other components
+      window.dispatchEvent(new Event('storage'));
+      
       onSaveSuccess();
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, 'mistakes');
+      console.error("Save error:", error);
+      alert("保存失败，请重试");
     } finally {
       setIsSaving(false);
     }
